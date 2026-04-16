@@ -183,3 +183,33 @@ int index_load(Index *index) {
     fclose(f);
     return 0;
 }
+
+// Save the index to .pes/index atomically (temp file + rename).
+//
+// Entries are sorted by path before writing.
+// Returns 0 on success, -1 on error.
+int index_save(const Index *index) {
+    // Allocate a mutable copy on the heap (Index is ~5.6 MB — too large for stack)
+    Index *sorted = malloc(sizeof(Index));
+    if (!sorted) return -1;
+    *sorted = *index;
+    qsort(sorted->entries, sorted->count, sizeof(IndexEntry), compare_index_entries);
+
+    // Write to a temp file in the same directory as the index
+    char tmp_path[256];
+    snprintf(tmp_path, sizeof(tmp_path), "%s.tmp", INDEX_FILE);
+
+    FILE *f = fopen(tmp_path, "w");
+    if (!f) { free(sorted); return -1; }
+
+    for (int i = 0; i < sorted->count; i++) {
+        const IndexEntry *e = &sorted->entries[i];
+        char hex[HASH_HEX_SIZE + 1];
+        hash_to_hex(&e->hash, hex);
+
+        fprintf(f, "%o %s %llu %llu %s\n",
+                e->mode, hex,
+                (unsigned long long)e->mtime_sec,
+                (unsigned long long)e->size,
+                e->path);
+    }

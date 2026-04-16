@@ -248,3 +248,21 @@ int object_read(const ObjectID *id, ObjectType *type_out, void **data_out, size_
     // Parse header
     uint8_t *null_byte = memchr(buf, '\0', (size_t)file_size);
     if (!null_byte) { free(buf); return -1; }
+
+    if (str_to_type((char *)buf, type_out) != 0) { free(buf); return -1; }
+
+    // Extract data
+    uint8_t *data_start = null_byte + 1;
+    size_t data_len = (size_t)file_size - (size_t)(data_start - buf);
+
+    uint8_t *out = malloc(data_len + 1); // +1 for safety null-termination
+    if (!out) { free(buf); return -1; }
+
+    memcpy(out, data_start, data_len);
+    out[data_len] = '\0';
+    *data_out = out;
+    *len_out  = data_len;
+
+    free(buf);
+    return 0;
+}

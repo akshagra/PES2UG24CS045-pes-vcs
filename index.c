@@ -258,3 +258,35 @@ int index_add(Index *index, const char *path) {
     fclose(f);
 
     // Write blob to object store
+    ObjectID blob_id;
+    if (object_write(OBJ_BLOB, contents, (size_t)file_size, &blob_id) != 0) {
+        free(contents); return -1;
+    }
+    free(contents);
+
+    // Get file metadata
+    struct stat st;
+    if (lstat(path, &st) != 0) return -1;
+
+    // Find existing entry or create a new one
+    IndexEntry *existing = index_find(index, path);
+    IndexEntry *e;
+    if (existing) {
+        e = existing; // Update in-place
+    } else {
+        if (index->count >= MAX_INDEX_ENTRIES) return -1;
+        e = &index->entries[index->count];
+        index->count++;
+    }
+
+    // Populate the entry
+    e->hash      = blob_id;
+    e->mode      = (st.st_mode & S_IXUSR) ? 0100755 : 0100644;
+    e->mtime_sec = (uint64_t)st.st_mtime;
+    e->size      = (uint64_t)st.st_size;
+    strncpy(e->path, path, sizeof(e->path) - 1);
+    e->path[sizeof(e->path) - 1] = '\0';
+
+    // Persist the updated index atomically
+    return index_save(index);
+}

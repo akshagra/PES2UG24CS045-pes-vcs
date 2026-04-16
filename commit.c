@@ -201,3 +201,40 @@ int commit_create(const char *message, ObjectID *commit_id_out) {
     }
 
     // Step 2: Read the parent commit (if any — first commit has no parent)
+    ObjectID parent_id;
+    if (head_read(&parent_id) == 0) {
+        c.has_parent = 1;
+        c.parent     = parent_id;
+    } else {
+        c.has_parent = 0;
+    }
+
+    // Step 3: Fill in author, timestamp, message
+    snprintf(c.author,  sizeof(c.author),  "%s", pes_author());
+    snprintf(c.message, sizeof(c.message), "%s", message);
+    c.timestamp = (uint64_t)time(NULL);
+
+    // Step 4: Serialize the commit struct to text
+    void *raw;
+    size_t raw_len;
+    if (commit_serialize(&c, &raw, &raw_len) != 0) return -1;
+
+    // Step 5: Write commit object to the object store
+    ObjectID commit_id;
+    int rc = object_write(OBJ_COMMIT, raw, raw_len, &commit_id);
+    free(raw);
+    if (rc != 0) return -1;
+
+    // Step 6: Update HEAD to point to the new commit
+    if (head_update(&commit_id) != 0) return -1;
+
+    // Return the new commit ID if requested
+    if (commit_id_out) *commit_id_out = commit_id;
+
+    // Print confirmation (mirrors Git's output style)
+    char hex[HASH_HEX_SIZE + 1];
+    hash_to_hex(&commit_id, hex);
+    printf("[main %.7s] %s\n", hex, message);
+
+    return 0;
+}

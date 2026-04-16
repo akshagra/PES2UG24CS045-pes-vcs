@@ -126,3 +126,30 @@ int index_status(const Index *index) {
     printf("\n");
 
     return 0;
+}
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+// qsort comparator: sort index entries alphabetically by path.
+static int compare_index_entries(const void *a, const void *b) {
+    return strcmp(((const IndexEntry *)a)->path, ((const IndexEntry *)b)->path);
+}
+
+// ─── Implementation ──────────────────────────────────────────────────────────
+
+// Load the index from .pes/index.
+//
+// Format per line: <mode-octal> <64-char-hex> <mtime> <size> <path>
+//
+// Returns 0 on success (including "file doesn't exist" → empty index),
+// -1 on parse/IO error.
+int index_load(Index *index) {
+    index->count = 0;
+
+    FILE *f = fopen(INDEX_FILE, "r");
+    if (!f) {
+        // File doesn't exist yet — empty index is not an error
+        return 0;
+    }
+
+    char hex[HASH_HEX_SIZE + 2]; // a little extra room

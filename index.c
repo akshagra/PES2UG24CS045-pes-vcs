@@ -213,3 +213,48 @@ int index_save(const Index *index) {
                 (unsigned long long)e->size,
                 e->path);
     }
+
+    // Flush userspace buffers, then sync to disk, then close
+    fflush(f);
+    fsync(fileno(f));
+    fclose(f);
+    free(sorted);
+
+    // Atomically overwrite the real index file
+    if (rename(tmp_path, INDEX_FILE) != 0) {
+        unlink(tmp_path);
+        return -1;
+    }
+    return 0;
+}
+
+// Stage a file for the next commit.
+//
+// Reads the file's contents, writes them as a blob, then stores an index entry
+// with the blob hash, file metadata (mode, mtime, size), and path.
+//
+// Returns 0 on success, -1 on error.
+int index_add(Index *index, const char *path) {
+    // Read the file into memory
+    FILE *f = fopen(path, "rb");
+    if (!f) {
+        fprintf(stderr, "error: cannot open '%s'\n", path);
+        return -1;
+    }
+
+    fseek(f, 0, SEEK_END);
+    long file_size = ftell(f);
+    fseek(f, 0, SEEK_SET);
+
+    if (file_size < 0) { fclose(f); return -1; }
+
+    void *contents = malloc((size_t)file_size);
+    if (!contents) { fclose(f); return -1; }
+
+    if (file_size > 0 &&
+        fread(contents, 1, (size_t)file_size, f) != (size_t)file_size) {
+        free(contents); fclose(f); return -1;
+    }
+    fclose(f);
+
+    // Write blob to object store

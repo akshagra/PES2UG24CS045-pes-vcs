@@ -103,3 +103,26 @@ static void sha256_compute(const void *data, size_t len, uint8_t out[32]) {
 
 // ─── PROVIDED ────────────────────────────────────────────────────────────────
 
+void hash_to_hex(const ObjectID *id, char *hex_out) {
+    for (int i = 0; i < HASH_SIZE; i++)
+        sprintf(hex_out + i * 2, "%02x", id->hash[i]);
+    hex_out[HASH_HEX_SIZE] = '\0';
+}
+
+int hex_to_hash(const char *hex, ObjectID *id_out) {
+    if (strlen(hex) < HASH_HEX_SIZE) return -1;
+    for (int i = 0; i < HASH_SIZE; i++) {
+        unsigned int byte;
+        if (sscanf(hex + i * 2, "%2x", &byte) != 1) return -1;
+        id_out->hash[i] = (uint8_t)byte;
+    }
+    return 0;
+}
+
+void compute_hash(const void *data, size_t len, ObjectID *id_out) {
+    sha256_compute(data, len, id_out->hash);
+}
+
+// Get the filesystem path where an object should be stored.
+void object_path(const ObjectID *id, char *path_out, size_t path_size) {
+    char hex[HASH_HEX_SIZE + 1];

@@ -146,3 +146,37 @@ int head_read(ObjectID *id_out) {
     return hex_to_hash(line, id_out);
 }
 
+// Update the current branch ref to point to a new commit atomically.
+int head_update(const ObjectID *new_commit) {
+    FILE *f = fopen(HEAD_FILE, "r");
+    if (!f) return -1;
+    char line[512];
+    if (!fgets(line, sizeof(line), f)) { fclose(f); return -1; }
+    fclose(f);
+    line[strcspn(line, "\r\n")] = '\0';
+
+    char target_path[520];
+    if (strncmp(line, "ref: ", 5) == 0) {
+        snprintf(target_path, sizeof(target_path), "%s/%s", PES_DIR, line + 5);
+    } else {
+        snprintf(target_path, sizeof(target_path), "%s", HEAD_FILE); // Detached HEAD
+    }
+
+    char tmp_path[528];
+    snprintf(tmp_path, sizeof(tmp_path), "%s.tmp", target_path);
+    
+    f = fopen(tmp_path, "w");
+    if (!f) return -1;
+    
+    char hex[HASH_HEX_SIZE + 1];
+    hash_to_hex(new_commit, hex);
+    fprintf(f, "%s\n", hex);
+    
+    fflush(f);
+    fsync(fileno(f));
+    fclose(f);
+    
+    return rename(tmp_path, target_path);
+}
+
+// ─── Implementation ──────────────────────────────────────────────────────────

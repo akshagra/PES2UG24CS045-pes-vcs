@@ -153,3 +153,23 @@ static int write_tree_recursive(const IndexEntry *entries, int count,
             TreeEntry *e = &tree.entries[tree.count];
             e->mode = entries[i].mode;
             snprintf(e->name, sizeof(e->name), "%s", path);
+            e->hash = entries[i].hash;
+            tree.count++;
+            i++;
+        } else {
+            // ---------- SUBDIRECTORY ----------
+            // Collect the component name (e.g. "src" from "src/main.c")
+            size_t dir_name_len = (size_t)(slash - path);
+            char dir_name[256];
+            if (dir_name_len >= sizeof(dir_name)) return -1;
+            memcpy(dir_name, path, dir_name_len);
+            dir_name[dir_name_len] = '\0';
+
+            // Build the full prefix for the recursive call
+            char sub_prefix[512];
+            snprintf(sub_prefix, sizeof(sub_prefix), "%s%s/", prefix, dir_name);
+
+            // Count how many entries belong to this subdirectory
+            int sub_start = i;
+            while (i < count) {
+                if (strncmp(entries[i].path, sub_prefix, strlen(sub_prefix)) == 0)

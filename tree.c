@@ -173,3 +173,25 @@ static int write_tree_recursive(const IndexEntry *entries, int count,
             int sub_start = i;
             while (i < count) {
                 if (strncmp(entries[i].path, sub_prefix, strlen(sub_prefix)) == 0)
+                    i++;
+                else
+                    break;
+            }
+            int sub_count = i - sub_start;
+
+            // Recursively write the subtree
+            ObjectID sub_id;
+            if (write_tree_recursive(entries + sub_start, sub_count,
+                                     sub_prefix, &sub_id) != 0)
+                return -1;
+
+            // Add this subtree as a directory entry
+            TreeEntry *e = &tree.entries[tree.count];
+            e->mode = MODE_DIR;
+            snprintf(e->name, sizeof(e->name), "%s", dir_name);
+            e->hash = sub_id;
+            tree.count++;
+        }
+
+        if (tree.count >= MAX_TREE_ENTRIES) break;
+    }

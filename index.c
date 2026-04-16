@@ -153,3 +153,33 @@ int index_load(Index *index) {
     }
 
     char hex[HASH_HEX_SIZE + 2]; // a little extra room
+    char path[512];
+    uint32_t mode;
+    uint64_t mtime;
+    uint64_t size;
+
+    while (fscanf(f, "%o %64s %llu %llu %511s\n",
+                  &mode, hex,
+                  (unsigned long long *)&mtime,
+                  (unsigned long long *)&size,
+                  path) == 5) {
+
+        if (index->count >= MAX_INDEX_ENTRIES) break;
+
+        IndexEntry *e = &index->entries[index->count];
+        e->mode     = mode;
+        e->mtime_sec = mtime;
+        e->size      = size;
+        snprintf(e->path, sizeof(e->path), "%s", path);
+
+        if (hex_to_hash(hex, &e->hash) != 0) {
+            fclose(f);
+            return -1;
+        }
+
+        index->count++;
+    }
+
+    fclose(f);
+    return 0;
+}

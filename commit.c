@@ -180,3 +180,24 @@ int head_update(const ObjectID *new_commit) {
 }
 
 // ─── Implementation ──────────────────────────────────────────────────────────
+
+// Create a new commit from the current staging area.
+//
+// Steps:
+//   1. Build tree from the index (not the working directory).
+//   2. Read parent commit hash from HEAD (absent on first commit).
+//   3. Fill in Commit struct (author, timestamp, message, tree, parent).
+//   4. Serialize → write as OBJ_COMMIT → update HEAD ref.
+//
+// Returns 0 on success, -1 on error.
+int commit_create(const char *message, ObjectID *commit_id_out) {
+    Commit c;
+    memset(&c, 0, sizeof(c));
+
+    // Step 1: Build the tree from the current index
+    if (tree_from_index(&c.tree) != 0) {
+        fprintf(stderr, "error: nothing staged to commit\n");
+        return -1;
+    }
+
+    // Step 2: Read the parent commit (if any — first commit has no parent)

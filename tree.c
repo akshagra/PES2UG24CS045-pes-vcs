@@ -116,3 +116,40 @@ int tree_serialize(const Tree *tree, void **data_out, size_t *len_out) {
 }
 
 // ─── TODO: Implement these ──────────────────────────────────────────────────
+
+// Forward declaration for object_write (defined in object.c)
+int object_write(ObjectType type, const void *data, size_t len, ObjectID *id_out);
+
+// Recursive helper: build a tree for a subset of index entries that share
+// a common path prefix at the given depth level.
+//
+// @param entries   sorted array of all index entries
+// @param count     number of entries in the slice
+// @param prefix    the common directory prefix (empty string for root)
+// @param id_out    output: hash of the written tree object
+//
+// Returns 0 on success, -1 on error.
+static int write_tree_recursive(const IndexEntry *entries, int count,
+                                const char *prefix, ObjectID *id_out) {
+    Tree tree;
+    tree.count = 0;
+
+    int i = 0;
+    while (i < count) {
+        const char *path = entries[i].path;
+
+        // Strip the common prefix to get the relative path at this level
+        size_t pfx_len = strlen(prefix);
+        if (pfx_len > 0) {
+            if (strncmp(path, prefix, pfx_len) != 0) { i++; continue; }
+            path += pfx_len; // now path is relative to this directory
+        }
+
+        // Find the first '/' to determine if this is a file or a subdir entry
+        const char *slash = strchr(path, '/');
+
+        if (!slash) {
+            // ---------- LEAF FILE ----------
+            TreeEntry *e = &tree.entries[tree.count];
+            e->mode = entries[i].mode;
+            snprintf(e->name, sizeof(e->name), "%s", path);

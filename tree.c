@@ -195,3 +195,26 @@ static int write_tree_recursive(const IndexEntry *entries, int count,
 
         if (tree.count >= MAX_TREE_ENTRIES) break;
     }
+
+    // Serialize and write the tree object
+    void *buf;
+    size_t buf_len;
+    if (tree_serialize(&tree, &buf, &buf_len) != 0) return -1;
+
+    int rc = object_write(OBJ_TREE, buf, buf_len, id_out);
+    free(buf);
+    return rc;
+}
+
+// Build a tree hierarchy from the current index and write all tree objects
+// to the object store.
+//
+// Returns 0 on success, -1 on error.
+int tree_from_index(ObjectID *id_out) {
+    Index index;
+    if (index_load(&index) != 0) return -1;
+    if (index.count == 0) return -1; // Nothing staged
+
+    // Entries are already sorted by path (index_save guarantees this)
+    return write_tree_recursive(index.entries, index.count, "", id_out);
+}
